@@ -1,4 +1,7 @@
+from decimal import Decimal
+
 from django.conf import settings
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
 from categories.models import Category
@@ -24,6 +27,41 @@ class Provider(models.Model):
     description = models.TextField(blank=True)
     photo = models.ImageField(upload_to="provider_photos/", blank=True, null=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="pending")
+
+    # --- Hybrid pricing (Quotation system) -------------------------------
+    # All three are what the provider *advertises* in the public directory.
+    #   visit_fee       charged for coming out / diagnosing. It is snapshotted
+    #                   onto Booking.agreed_visit_fee when a customer books,
+    #                   so later profile edits never change an agreed fee.
+    #                   0.00 means "free visit".
+    #   hourly_rate     indicative labour rate (null = not advertised).
+    #   starting_price  "jobs start from" price (null = not advertised).
+    # The binding price of a job is always the customer-approved quotation
+    # (see the `quotations` app), never these advertised numbers.
+    visit_fee = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        default=Decimal("0.00"),
+        validators=[MinValueValidator(Decimal("0.00")), MaxValueValidator(Decimal("1000000"))],
+        help_text="Visit / diagnosis fee in BDT. 0 = free visit.",
+    )
+    hourly_rate = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.00")), MaxValueValidator(Decimal("1000000"))],
+        help_text="Indicative hourly labour rate in BDT.",
+    )
+    starting_price = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0.00")), MaxValueValidator(Decimal("1000000"))],
+        help_text="'Starting from' price in BDT.",
+    )
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

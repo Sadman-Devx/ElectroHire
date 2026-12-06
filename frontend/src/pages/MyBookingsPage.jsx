@@ -95,6 +95,7 @@ function MyBookingsPage() {
                   booking={booking}
                   onCancel={handleCancel}
                   isCancelling={isPending(booking.id)}
+                  onRefresh={refetch}
                 />
               ))}
             </div>

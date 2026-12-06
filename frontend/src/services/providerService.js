@@ -98,13 +98,28 @@ export async function getMyProviderProfile() {
   return response.data?.data ?? null
 }
 
-export async function setupProviderProfile({ categories, area, experience, description, photo }) {
+export async function setupProviderProfile({
+  categories,
+  area,
+  experience,
+  description,
+  photo,
+  visitFee,
+  hourlyRate,
+  startingPrice,
+}) {
   const formData = new FormData()
   categories.forEach((categoryId) => formData.append('categories', categoryId))
   formData.append('area', area)
   formData.append('experience', experience)
   if (description) formData.append('description', description)
   if (photo) formData.append('photo', photo)
+  // Hybrid pricing — only sent when the form provided the field (undefined =
+  // leave unchanged on the server). An empty string clears the hourly rate /
+  // starting price and means "free visit" for the visit fee.
+  if (visitFee !== undefined) formData.append('visit_fee', visitFee)
+  if (hourlyRate !== undefined) formData.append('hourly_rate', hourlyRate)
+  if (startingPrice !== undefined) formData.append('starting_price', startingPrice)
 
   try {
     const { data } = await apiClient.post('/providers/profile/', formData, {

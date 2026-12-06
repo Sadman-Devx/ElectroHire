@@ -4,6 +4,7 @@ import { AlertCircle, BadgeCheck, CheckCircle2, ClipboardEdit } from 'lucide-rea
 
 import { Footer } from '@/components/home/Footer'
 import { Navbar } from '@/components/home/Navbar'
+import { PricingFields } from '@/components/pricing/PricingFields'
 import { ProviderOnlyNotice } from '@/components/providers/ProviderOnlyNotice'
 import { CategoryMultiSelect } from '@/components/providers/setup/CategoryMultiSelect'
 import { PhotoDropzone } from '@/components/providers/setup/PhotoDropzone'
@@ -18,6 +19,7 @@ import { useAuth } from '@/context/useAuth'
 import { useCategories } from '@/hooks/useCategories'
 import { useProviderMyProfile } from '@/hooks/useProviderMyProfile'
 import { useProviderProfileSetup } from '@/hooks/useProviderProfileSetup'
+import { moneyToInput } from '@/lib/pricing'
 import { hasErrors, validateProviderProfileForm } from '@/lib/validators'
 
 const EMPTY_VALUES = {
@@ -26,6 +28,9 @@ const EMPTY_VALUES = {
   experience: '',
   description: '',
   photo: null,
+  visitFee: '',
+  hourlyRate: '',
+  startingPrice: '',
 }
 
 /**
@@ -79,6 +84,9 @@ function ProviderProfileEditPage() {
       experience: profile.experience != null ? String(profile.experience) : '',
       description: profile.description || '',
       photo: null,
+      visitFee: moneyToInput(profile.visit_fee),
+      hourlyRate: moneyToInput(profile.hourly_rate),
+      startingPrice: moneyToInput(profile.starting_price),
     })
   }
 
@@ -121,6 +129,9 @@ function ProviderProfileEditPage() {
       experience: Number(values.experience),
       description: values.description.trim(),
       photo: values.photo,
+      visitFee: values.visitFee.trim(),
+      hourlyRate: values.hourlyRate.trim(),
+      startingPrice: values.startingPrice.trim(),
     })
   }
 
@@ -315,6 +326,15 @@ function ProviderProfileEditPage() {
                   />
                 </FormField>
               </div>
+
+              <PricingFields
+                values={values}
+                errors={errors}
+                shouldShow={shouldShow}
+                onChange={updateValue}
+                onBlur={markTouched}
+                disabled={isSubmitting}
+              />
 
               <FormField id="description" label="About you">
                 <Textarea

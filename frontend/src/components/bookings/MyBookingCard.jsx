@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Spinner } from '@/components/ui/spinner'
 import { BookingStatusBadge } from '@/components/bookings/BookingStatusBadge'
+import { CustomerBookingMoney } from '@/components/bookings/CustomerBookingMoney'
 import { formatDate, formatTime } from '@/lib/formatDate'
 import { formatMoney } from '@/lib/formatMoney'
 
@@ -28,7 +29,7 @@ const PRICE_VISIBLE_STATUSES = new Set(['confirmed', 'completed'])
  *
  *   <MyBookingCard booking={booking} onCancel={handleCancel} isCancelling={false} />
  */
-function MyBookingCard({ booking, onCancel, isCancelling }) {
+function MyBookingCard({ booking, onCancel, isCancelling, onRefresh }) {
   const canCancel = CUSTOMER_CANCELLABLE_STATUSES.has(booking.status)
   const price = PRICE_VISIBLE_STATUSES.has(booking.status) ? formatMoney(booking.quoted_price) : null
 
@@ -81,6 +82,10 @@ function MyBookingCard({ booking, onCancel, isCancelling }) {
               <span className="text-sm font-bold text-[var(--color-text)]">{price}</span>
               <span className="text-xs text-[var(--color-text-muted)]">· final, no extra fees</span>
             </div>
+          ) : null}
+
+          {PRICE_VISIBLE_STATUSES.has(booking.status) ? (
+            <CustomerBookingMoney booking={booking} onChanged={onRefresh} />
           ) : null}
 
           {canCancel ? (

@@ -2,6 +2,7 @@ import { Briefcase, MapPin } from 'lucide-react'
 
 import { Avatar } from '@/components/ui/avatar'
 import { Card } from '@/components/ui/card'
+import { ProviderPricing } from '@/components/pricing/ProviderPricing'
 import { RatingStars } from './RatingStars'
 
 /**
@@ -61,6 +62,8 @@ function ProviderProfileHeader({ provider }) {
               ))}
             </div>
           ) : null}
+
+          <ProviderPricing provider={provider} className="mt-3" />
 
           <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-[var(--color-text-muted)]">
             <span className="flex items-center gap-1.5">

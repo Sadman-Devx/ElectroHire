@@ -31,6 +31,8 @@ urlpatterns = [
     path('api/bookings/', include('bookings.urls')),  # Dev 2, Day 11
     path('api/assistant/', include('assistant.urls')),  # Hackathon Phase 1   <-- NOTUN
     path('api/wallet/', include('wallet.urls')),  # Provider wallet + commission ledger
+    path('api/quotations/', include('quotations.urls')),  # Hybrid pricing quotations
+    path('api/payments/', include('payments.urls')),  # Escrow-lite payments + webhooks
 
 ]
 

@@ -4,6 +4,7 @@ import { CheckCircle2 } from 'lucide-react'
 
 import { Footer } from '@/components/home/Footer'
 import { Navbar } from '@/components/home/Navbar'
+import { PricingFields } from '@/components/pricing/PricingFields'
 import { ProviderOnlyNotice } from '@/components/providers/ProviderOnlyNotice'
 import { CategoryMultiSelect } from '@/components/providers/setup/CategoryMultiSelect'
 import { PhotoDropzone } from '@/components/providers/setup/PhotoDropzone'
@@ -25,6 +26,9 @@ const INITIAL_VALUES = {
   experience: '',
   description: '',
   photo: null,
+  visitFee: '',
+  hourlyRate: '',
+  startingPrice: '',
 }
 
 /**
@@ -81,6 +85,9 @@ function ProviderProfileSetupPage() {
       experience: Number(values.experience),
       description: values.description.trim(),
       photo: values.photo,
+      visitFee: values.visitFee.trim(),
+      hourlyRate: values.hourlyRate.trim(),
+      startingPrice: values.startingPrice.trim(),
     })
 
     if (ok) setJustSubmitted(true)
@@ -198,6 +205,15 @@ function ProviderProfileSetupPage() {
                   />
                 </FormField>
               </div>
+
+              <PricingFields
+                values={values}
+                errors={errors}
+                shouldShow={shouldShow}
+                onChange={updateValue}
+                onBlur={markTouched}
+                disabled={isSubmitting}
+              />
 
               <FormField id="description" label="About you">
                 <Textarea

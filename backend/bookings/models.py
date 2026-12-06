@@ -45,6 +45,23 @@ class Booking(models.Model):
       - completed_at      when the provider marked the job completed.
       - commission_paid_at / commission_reference
                           filled by admin when the provider settles dues.
+
+    Hybrid pricing / quotation system (see the `quotations` app)
+    ------------------------------------------------------------
+      - agreed_visit_fee  snapshot of Provider.visit_fee at booking time.
+                          The provider cannot change it afterwards, and a
+                          quotation's visit fee must equal it.
+      - pricing_mode      where `quoted_price` came from:
+                            estimate       the price typed at confirm time
+                                           (legacy flow, cash only)
+                            quotation      a customer-approved itemised
+                                           quotation
+                            visit_fee_only the customer rejected the
+                                           quotation: only the agreed visit
+                                           fee is charged
+      - materials_amount  the part of `quoted_price` that is materials.
+                          Materials are reimbursed to the provider in full
+                          and are NEVER commissionable.
     """
 
     STATUS_PENDING = "pending"
@@ -65,6 +82,15 @@ class Booking(models.Model):
     PAYMENT_CHOICES = (
         (PAYMENT_CASH, "Cash to provider"),
         (PAYMENT_ONLINE, "Online via platform"),
+    )
+
+    PRICING_ESTIMATE = "estimate"
+    PRICING_QUOTATION = "quotation"
+    PRICING_VISIT_FEE_ONLY = "visit_fee_only"
+    PRICING_CHOICES = (
+        (PRICING_ESTIMATE, "Provider estimate"),
+        (PRICING_QUOTATION, "Approved quotation"),
+        (PRICING_VISIT_FEE_ONLY, "Visit fee only (quotation rejected)"),
     )
 
     COMMISSION_NONE = "none"
@@ -128,6 +154,16 @@ class Booking(models.Model):
     )
     payment_method = models.CharField(
         max_length=10, choices=PAYMENT_CHOICES, default=PAYMENT_CASH
+    )
+    # --- Hybrid pricing -------------------------------------------------
+    agreed_visit_fee = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
+    )
+    pricing_mode = models.CharField(
+        max_length=20, choices=PRICING_CHOICES, default=PRICING_ESTIMATE
+    )
+    materials_amount = models.DecimalField(
+        max_digits=10, decimal_places=2, default=Decimal("0.00")
     )
     completed_at = models.DateTimeField(null=True, blank=True)
     commission_paid_at = models.DateTimeField(null=True, blank=True)

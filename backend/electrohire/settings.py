@@ -108,6 +108,8 @@ INSTALLED_APPS = [
     'reports',
     'bookings',  # Day 11, Dev 2 — Provider Booking System
     'wallet',  # Provider wallet + commission ledger
+    'quotations',  # Hybrid pricing: itemised quotations (visit fee / labor / materials)
+    'payments',  # Escrow-lite online payments
     'assistant',  # Hackathon Phase 1 — AI problem-analysis assistant
     'core',
 ]
@@ -417,3 +419,27 @@ TAVILY_TIMEOUT_SECONDS = float(os.environ.get("TAVILY_TIMEOUT_SECONDS", "8"))
 TAVILY_MAX_RESULTS = int(os.environ.get("TAVILY_MAX_RESULTS", "5"))
 # Identical searches are cached so repeats don't spend credits.
 TAVILY_CACHE_SECONDS = int(os.environ.get("TAVILY_CACHE_SECONDS", "86400"))
+
+# ── Hybrid pricing & escrow-lite payments ───────────────────────────
+# Commission base: visit/diagnosis fee counts as a service charge
+# (commissionable). Set COMMISSION_ON_VISIT_FEE=False to commission labor only.
+# Materials are never commissionable.
+COMMISSION_ON_VISIT_FEE = _env_bool("COMMISSION_ON_VISIT_FEE", default=True)
+
+# A revised quotation more than this % above the first approved total needs
+# the customer's approval again (smaller changes are auto-approved).
+QUOTATION_REAPPROVAL_THRESHOLD_PERCENT = os.environ.get(
+    "QUOTATION_REAPPROVAL_THRESHOLD_PERCENT", "20"
+)
+
+# Payment gateway. "sandbox" is a fake gateway for dev/staging (refused when
+# DEBUG=False unless PAYMENT_ALLOW_SANDBOX=True). PAYMENT_WEBHOOK_SECRET is
+# REQUIRED in production -- it signs/verifies gateway webhooks.
+PAYMENT_GATEWAY = os.environ.get("PAYMENT_GATEWAY", "sandbox")
+PAYMENT_WEBHOOK_SECRET = os.environ.get("PAYMENT_WEBHOOK_SECRET", "")
+PAYMENT_WEBHOOK_TOLERANCE_SECONDS = os.environ.get("PAYMENT_WEBHOOK_TOLERANCE_SECONDS", "300")
+PAYMENT_CURRENCY = os.environ.get("PAYMENT_CURRENCY", "BDT")
+PAYMENT_ALLOW_SANDBOX = _env_bool("PAYMENT_ALLOW_SANDBOX", default=False)
+# Hours after the provider marks a job completed before a held payment
+# auto-releases (no dispute). Clamped to 24-48.
+PAYMENT_AUTO_RELEASE_HOURS = os.environ.get("PAYMENT_AUTO_RELEASE_HOURS", "48")
