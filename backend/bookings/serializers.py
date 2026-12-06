@@ -139,6 +139,9 @@ class BookingListItemSerializer(serializers.ModelSerializer):
             "description",
             "status",
             "quoted_price",
+            "agreed_visit_fee",
+            "pricing_mode",
+            "materials_amount",
             "created_at",
         ]
 
@@ -185,6 +188,9 @@ class ProviderBookingListItemSerializer(serializers.ModelSerializer):
             "description",
             "status",
             "quoted_price",
+            "agreed_visit_fee",
+            "pricing_mode",
+            "materials_amount",
             "commission_rate",
             "commission_amount",
             "commission_settled_amount",

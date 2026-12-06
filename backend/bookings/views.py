@@ -6,7 +6,9 @@ from rest_framework.views import APIView
 
 from categories.models import Category
 from core.response import error_response, first_error_message, success_response
+from payments import services as payment_services
 from providers.models import Provider
+from quotations.models import Quotation
 from wallet.services import get_wallet_summary, post_completion_ledger
 
 from .commission import (
@@ -48,6 +50,11 @@ class BookingCreateView(APIView):
     Auth required. Any authenticated user can request a booking with an
     active provider for a given date/time. Deliberately does NOT require
     a prior ContactLog — booking is itself a form of first contact.
+
+    The provider's advertised visit fee is snapshotted onto the booking
+    (agreed_visit_fee) here, so it is fixed from the moment the customer
+    asks for the job: later profile edits can't change it, and a
+    quotation's visit fee must match it.
     """
 
     permission_classes = [IsAuthenticated]
@@ -77,6 +84,7 @@ class BookingCreateView(APIView):
             scheduled_time=validated["scheduled_time"],
             address=validated["address"],
             description=validated.get("description", ""),
+            agreed_visit_fee=provider.visit_fee,
         )
 
         data = BookingCreateResponseSerializer(booking).data
@@ -212,6 +220,16 @@ class BookingStatusUpdateView(APIView):
       provider rejects /
       customer cancels    -> commission voided (nothing was earned).
 
+    Escrow-lite (payments app) rides on the same transitions:
+      provider completes  -> blocked while a quotation is awaiting the
+                             customer's answer; if the customer already
+                             paid online, the held payment's 24-48h
+                             auto-release clock starts (the wallet is NOT
+                             credited yet -- release does that).
+      customer cancels    -> a pending checkout is cancelled; a HELD
+                             payment is refunded in full; a payment under
+                             dispute blocks the cancellation (admin owns it).
+
     The row is locked (select_for_update) for the whole change so two
     simultaneous requests can't both pass the transition check.
     """
@@ -274,17 +292,38 @@ class BookingStatusUpdateView(APIView):
                         )
                     apply_quote(booking, quoted_price)
                 elif new_status == Booking.STATUS_COMPLETED:
+                    if Quotation.objects.filter(
+                        booking=booking, status=Quotation.STATUS_SENT
+                    ).exists():
+                        return error_response(
+                            "A quotation is still waiting for the customer's answer. "
+                            "Wait for them to accept or reject it before completing this job.",
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                        )
                     apply_completion(booking)
                     # Ledger: cash job -> commission debited from the
                     # provider's wallet; online job -> earning credited
                     # (clearing any due first). Same transaction as the
                     # status change, so they succeed or fail together.
                     post_completion_ledger(booking)
+                    # Escrow: starts the auto-release timer when the
+                    # customer already paid online (no-op otherwise).
+                    payment_services.on_booking_completed(booking)
                 elif new_status == Booking.STATUS_REJECTED:
                     void_commission(booking)
             else:
-                # Customer cancelling: whatever was quoted earns nothing.
+                # Customer cancelling. First make sure no payment state
+                # forbids it (an open dispute is the admin's to resolve) --
+                # checked BEFORE anything is changed on the booking.
+                try:
+                    payment_services.assert_booking_cancellable(booking)
+                except payment_services.PaymentError as exc:
+                    return error_response(exc.message, status_code=exc.status_code)
+                # Whatever was quoted earns nothing...
                 void_commission(booking)
+                # ...a pending checkout is cancelled and a HELD payment is
+                # refunded in full (the gateway call happens after commit).
+                payment_services.handle_booking_cancelled(booking)
 
             booking.status = new_status
             booking.save(update_fields=["status", "updated_at", *COMMISSION_UPDATE_FIELDS])

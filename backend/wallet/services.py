@@ -300,11 +300,25 @@ def post_online_earning(booking):
     return entry
 
 
+def _has_escrow_payment(booking):
+    """
+    True when the customer's online payment for this booking is in the
+    escrow-lite flow (payments app). Its money must NOT be credited at
+    completion: payments.services releases it (after customer
+    confirmation / the 24-48h window / admin) and does the credit then.
+    """
+    from payments.models import Payment  # lazy: payments imports this module
+
+    return Payment.objects.filter(booking=booking, status__in=Payment.ESCROW_STATUSES).exists()
+
+
 def post_completion_ledger(booking):
     """
     Called by the booking status view right after commission.apply_completion().
     Picks the right ledger movement for how this job was paid.
     """
+    if _has_escrow_payment(booking):
+        return None  # held in escrow: credited on release, not now
     if booking.payment_method == Booking.PAYMENT_ONLINE and booking.quoted_price is not None:
         return post_online_earning(booking)
     if booking.commission_status == Booking.COMMISSION_DUE:
@@ -326,6 +340,11 @@ def mark_booking_paid_online(booking_id, actor=None):
     Returns ONLINE_MARKED / ONLINE_CREDITED / ONLINE_SKIPPED.
     """
     booking = Booking.objects.select_for_update().get(pk=booking_id)
+
+    from payments.models import Payment  # lazy: payments imports this module
+
+    if Payment.objects.filter(booking=booking, status__in=Payment.ACTIVE_STATUSES).exists():
+        return ONLINE_SKIPPED  # the escrow flow owns this booking's online money
 
     if (
         booking.status not in (Booking.STATUS_CONFIRMED, Booking.STATUS_COMPLETED)

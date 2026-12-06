@@ -115,6 +115,7 @@ function ProviderBookingsPage() {
                   isUpdating={isPending(booking.id)}
                   commissionRate={commissionRate}
                   isBlocked={isBlocked}
+                  onRefresh={handleRefresh}
                 />
               ))}
             </div>

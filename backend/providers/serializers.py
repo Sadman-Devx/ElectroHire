@@ -1,3 +1,5 @@
+from decimal import Decimal
+
 from django.db.models import Avg
 from django.utils import timezone
 from rest_framework import serializers
@@ -14,6 +16,22 @@ from .models import Provider, ProviderCategory
 # filling up disk (MEDIA_ROOT) or spiking memory during Pillow's own
 # decode step. 5MB comfortably fits any real profile photo.
 MAX_PHOTO_SIZE_BYTES = 5 * 1024 * 1024
+
+# Sanity bounds for advertised prices (BDT) -- same ceiling bookings use
+# for a quote, so a typo like an extra five zeros is rejected early.
+MAX_ADVERTISED_PRICE = Decimal("1000000")
+PRICING_FIELDS = ("visit_fee", "hourly_rate", "starting_price")
+
+
+def _price_field(**kwargs):
+    return serializers.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        min_value=Decimal("0"),
+        max_value=MAX_ADVERTISED_PRICE,
+        required=False,
+        **kwargs,
+    )
 
 
 class ProviderProfileSetupSerializer(serializers.Serializer):
@@ -39,6 +57,14 @@ class ProviderProfileSetupSerializer(serializers.Serializer):
     description = serializers.CharField(allow_blank=True, required=False, default="")
     photo = serializers.ImageField(required=False, allow_null=True)
 
+    # Hybrid pricing. All optional so older clients that don't send them
+    # keep working; a field that is *omitted* on an edit is left untouched,
+    # a field sent as empty clears hourly_rate / starting_price (visit_fee
+    # cleared == free visit, 0.00).
+    visit_fee = _price_field(allow_null=True)
+    hourly_rate = _price_field(allow_null=True)
+    starting_price = _price_field(allow_null=True)
+
     def validate_categories(self, value):
         existing_ids = set(
             Category.objects.filter(id__in=value).values_list("id", flat=True)
@@ -59,17 +85,23 @@ class ProviderProfileSetupSerializer(serializers.Serializer):
         user = self.context["request"].user
         validated = self.validated_data
 
-        provider, _ = Provider.objects.update_or_create(
-            user=user,
-            defaults={
-                "area": validated["area"],
-                "experience": validated["experience"],
-                "description": validated.get("description", ""),
-                # Every write (create or edit) goes back to pending
-                # for re-review — see docstring above.
-                "status": "pending",
-            },
-        )
+        defaults = {
+            "area": validated["area"],
+            "experience": validated["experience"],
+            "description": validated.get("description", ""),
+            # Every write (create or edit) goes back to pending
+            # for re-review — see docstring above.
+            "status": "pending",
+        }
+        # Pricing: only touch what the client actually sent.
+        for field in PRICING_FIELDS:
+            if field in validated:
+                value = validated[field]
+                if field == "visit_fee" and value is None:
+                    value = Decimal("0.00")  # visit_fee is NOT NULL: empty == free visit
+                defaults[field] = value
+
+        provider, _ = Provider.objects.update_or_create(user=user, defaults=defaults)
 
         photo = validated.get("photo")
         if photo is not None:
@@ -137,6 +169,9 @@ class ProviderDetailSerializer(serializers.ModelSerializer):
             "avg_rating",
             "review_count",
             "member_since",
+            "visit_fee",
+            "hourly_rate",
+            "starting_price",
         ]
 
     def get_categories(self, obj):
@@ -193,6 +228,9 @@ class ProviderListSerializer(serializers.ModelSerializer):
             "avg_rating",
             "review_count",
             "status",
+            "visit_fee",
+            "hourly_rate",
+            "starting_price",
         ]
 
     def get_categories(self, obj):
@@ -252,6 +290,9 @@ class ProviderMeSerializer(serializers.ModelSerializer):
             "status",
             "categories",
             "verified",
+            "visit_fee",
+            "hourly_rate",
+            "starting_price",
         ]
 
     def get_categories(self, obj):

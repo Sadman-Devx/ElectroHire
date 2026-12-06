@@ -4,6 +4,7 @@ import { Briefcase, MapPin, Star } from 'lucide-react'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { ProviderPricing } from '@/components/pricing/ProviderPricing'
 
 /**
  * Single provider card — Photo, Name, Categories, Rating, Area (Day 5
@@ -70,6 +71,8 @@ function ProviderCard({ provider, actions }) {
               ))}
             </div>
           ) : null}
+
+          <ProviderPricing provider={provider} className="mt-2" />
 
           <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[var(--color-text-muted)]">
             <span className="flex items-center gap-1">

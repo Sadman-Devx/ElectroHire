@@ -113,12 +113,26 @@ export function validateProviderPhoto(file) {
   return null
 }
 
+// Hybrid pricing (visit fee / hourly rate / starting price): all optional,
+// 0 – 1,000,000 with at most 2 decimals. Kept in sync with
+// backend/providers/serializers.py (_price_field).
+export function validateProviderPrice(value) {
+  const text = String(value ?? '').trim()
+  if (text === '') return null
+  if (!/^\d+(\.\d{1,2})?$/.test(text)) return 'Enter an amount like 500 or 500.50'
+  if (Number(text) > 1000000) return 'Amount is too large'
+  return null
+}
+
 export function validateProviderProfileForm(values) {
   return {
     categories: validateProviderCategories(values.categories),
     area: validateProviderArea(values.area),
     experience: validateProviderExperience(values.experience),
     photo: validateProviderPhoto(values.photo),
+    visitFee: validateProviderPrice(values.visitFee),
+    hourlyRate: validateProviderPrice(values.hourlyRate),
+    startingPrice: validateProviderPrice(values.startingPrice),
   }
 }
 

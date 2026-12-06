@@ -1,4 +1,4 @@
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, F
 from rest_framework.generics import ListAPIView
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -262,6 +262,8 @@ class ProviderListView(ListAPIView):
         ?category=<id>   filter to providers offering this category
         ?area=<text>     case-insensitive partial match on area
         ?sort=rating     highest avg_rating first (default: newest first)
+        ?sort=price_low  lowest advertised starting_price first (providers
+                         with no starting price listed come last)
 
     Response:
         {"status": "success", "count": 24, "data": [...]}
@@ -304,6 +306,8 @@ class ProviderListView(ListAPIView):
         sort = self.request.query_params.get("sort")
         if sort == "rating":
             qs = qs.order_by("-_avg_rating", "-created_at")
+        elif sort == "price_low":
+            qs = qs.order_by(F("starting_price").asc(nulls_last=True), "-created_at")
         else:
             qs = qs.order_by("-created_at")
 

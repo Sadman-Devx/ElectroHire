@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
 import { BookingStatusBadge } from '@/components/bookings/BookingStatusBadge'
 import { CommissionStatusBadge } from '@/components/bookings/CommissionStatusBadge'
+import { ProviderBookingMoney } from '@/components/bookings/ProviderBookingMoney'
 import { formatDate, formatTime } from '@/lib/formatDate'
 import { formatMoney, isValidQuote, previewCommission } from '@/lib/formatMoney'
 
@@ -44,7 +45,14 @@ function MoneyRow({ label, value, strong = false }) {
   )
 }
 
-function ProviderBookingCard({ booking, onUpdateStatus, isUpdating, commissionRate = null, isBlocked = false }) {
+function ProviderBookingCard({
+  booking,
+  onUpdateStatus,
+  isUpdating,
+  commissionRate = null,
+  isBlocked = false,
+  onRefresh,
+}) {
   const [quote, setQuote] = useState('')
   const [touched, setTouched] = useState(false)
 
@@ -124,13 +132,17 @@ function ProviderBookingCard({ booking, onUpdateStatus, isUpdating, commissionRa
             </div>
           ) : null}
 
+          {['confirmed', 'completed'].includes(booking.status) ? (
+            <ProviderBookingMoney booking={booking} commissionRate={commissionRate} onChanged={onRefresh} />
+          ) : null}
+
           {booking.status === 'pending' ? (
             <div className="mt-3">
               <label
                 htmlFor={`quote-${booking.id}`}
                 className="mb-1.5 block text-sm font-medium text-[var(--color-text)]"
               >
-                Your price (total the customer pays)
+                Initial estimate (you&rsquo;ll send the itemised final quotation after the visit)
               </label>
               <div className="flex flex-wrap items-start gap-2">
                 <div className="w-full sm:w-48">

@@ -273,7 +273,11 @@ class ProviderListTests(APITestCase):
         item = response.data["data"][0]
         self.assertEqual(
             set(item.keys()),
-            {"id", "name", "area", "experience", "photo", "categories", "avg_rating", "review_count", "status"},
+            {
+                "id", "name", "area", "experience", "photo", "categories",
+                "avg_rating", "review_count", "status",
+                "visit_fee", "hourly_rate", "starting_price",
+            },
         )
 
     def test_only_active_providers_listed(self):

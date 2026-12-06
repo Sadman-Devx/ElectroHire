@@ -1,8 +1,10 @@
+from django.db import transaction
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
 from core.response import error_response, first_error_message, success_response
+from payments.services import open_disputes_for_report
 
 from .models import Report
 from .serializers import ReportCreateSerializer
@@ -35,13 +37,19 @@ class ReportCreateView(APIView):
             )
 
         validated = serializer.validated_data
-        Report.objects.create(
-            reported_by=request.user,
-            reported_id=validated["reported_id"],
-            reported_type=validated["reported_type"],
-            reason=validated["reason"],
-            details=validated.get("details", ""),
-        )
+        # Escrow-lite: a customer reporting a provider freezes any payment
+        # they currently have held with that provider until an admin
+        # resolves it. Same transaction as the report itself, so either
+        # both exist or neither does.
+        with transaction.atomic():
+            report = Report.objects.create(
+                reported_by=request.user,
+                reported_id=validated["reported_id"],
+                reported_type=validated["reported_type"],
+                reason=validated["reason"],
+                details=validated.get("details", ""),
+            )
+            open_disputes_for_report(report)
 
         return success_response(
             message="Report submitted. We will review within 24-48 hours.",

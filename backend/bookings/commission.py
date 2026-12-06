@@ -18,10 +18,23 @@ admin marks as paid once the provider settles it. If a provider's unpaid
 dues reach COMMISSION_BLOCK_THRESHOLD, they cannot accept NEW bookings
 until they clear them (see BookingStatusUpdateView).
 
+Quotations (hybrid pricing)
+---------------------------
+Once a customer approves an itemised quotation, the booking's price is
+the quotation total, but the commission base shrinks to the SERVICE
+part only:
+
+    commissionable = visit_fee + labor_charge      (materials excluded)
+    commission     = commissionable x rate
+    provider keeps = total - commission            (materials reimbursed)
+
 Settings (read from Django settings first, then the environment, then
 the defaults below -- so nothing has to change in settings.py):
     COMMISSION_RATE_PERCENT      default 10    (0 - 100)
     COMMISSION_BLOCK_THRESHOLD   default 1000  (0 disables blocking)
+    COMMISSION_ON_VISIT_FEE      default True  (visit/diagnosis fee counts
+                                 as a service charge; set False to treat
+                                 only labor as commissionable)
 
 This module has no HTTP code, only money rules, so the views, the admin
 and any future payment-gateway code all share exactly one definition.
@@ -80,6 +93,29 @@ def get_block_threshold():
     )
 
 
+def commission_applies_to_visit_fee():
+    """True when the visit/diagnosis fee is a commissionable service charge."""
+    raw = getattr(settings, "COMMISSION_ON_VISIT_FEE", None)
+    if raw in (None, ""):
+        raw = os.environ.get("COMMISSION_ON_VISIT_FEE")
+    if raw in (None, ""):
+        return True
+    if isinstance(raw, bool):
+        return raw
+    return str(raw).strip().lower() in ("true", "1", "yes")
+
+
+def commissionable_amount(visit_fee, labor_charge):
+    """
+    The part of a quotation the platform may take commission on:
+    service/labor charges only. Materials are deliberately not an input
+    here, so they can never leak into the commission base.
+    """
+    labor = Decimal(labor_charge or 0)
+    visit = Decimal(visit_fee or 0) if commission_applies_to_visit_fee() else Decimal("0")
+    return (labor + visit).quantize(MONEY_QUANT, rounding=ROUND_HALF_UP)
+
+
 def calculate_commission(price, rate_percent):
     """Returns (commission, provider_net) for a price, both 2dp Decimals."""
     price = Decimal(price)
@@ -125,6 +161,62 @@ def apply_quote(booking, quoted_price):
     booking.commission_rate = rate
     booking.commission_amount = commission
     booking.commission_status = Booking.COMMISSION_PENDING
+
+
+def apply_quotation_pricing(booking, *, total, commissionable, materials, rate=None):
+    """
+    A customer approved a quotation: the booking's price becomes the
+    quotation total and the commission is recomputed on the service part
+    only (materials excluded). `rate` defaults to the rate already locked
+    on the booking at confirm time, so the percentage the provider saw
+    never silently changes mid-job.
+
+    Mutates `booking`; the caller saves it.
+    """
+    if rate is None:
+        rate = booking.commission_rate if booking.commission_rate is not None else get_commission_rate()
+    commission, _net = calculate_commission(commissionable, rate)
+
+    booking.quoted_price = Decimal(total).quantize(MONEY_QUANT)
+    booking.materials_amount = Decimal(materials).quantize(MONEY_QUANT)
+    booking.commission_rate = Decimal(rate)
+    booking.commission_amount = commission
+    booking.pricing_mode = Booking.PRICING_QUOTATION
+    _refresh_pending_status(booking)
+
+
+def apply_visit_fee_only(booking):
+    """
+    The customer rejected the quotation: only the agreed visit/diagnosis
+    fee is charged. No materials, and commission only on the visit fee
+    (when visit fees are commissionable).
+
+    Mutates `booking`; the caller saves it. Returns the amount now owed.
+    """
+    fee = Decimal(booking.agreed_visit_fee or 0).quantize(MONEY_QUANT)
+    rate = booking.commission_rate if booking.commission_rate is not None else get_commission_rate()
+    commissionable = commissionable_amount(fee, Decimal("0"))
+    commission, _net = calculate_commission(commissionable, rate)
+
+    booking.quoted_price = fee
+    booking.materials_amount = Decimal("0.00")
+    booking.commission_rate = Decimal(rate)
+    booking.commission_amount = commission
+    booking.pricing_mode = Booking.PRICING_VISIT_FEE_ONLY
+    _refresh_pending_status(booking)
+    return fee
+
+
+def _refresh_pending_status(booking):
+    """Keep commission_status coherent after a pre-completion price change."""
+    if booking.commission_status == Booking.COMMISSION_WAIVED:
+        return  # admin already forgave it; never resurrect
+    if booking.commission_status in (Booking.COMMISSION_NONE, Booking.COMMISSION_PENDING):
+        booking.commission_status = (
+            Booking.COMMISSION_PENDING
+            if booking.commission_amount > 0
+            else Booking.COMMISSION_NONE
+        )
 
 
 def apply_completion(booking):
